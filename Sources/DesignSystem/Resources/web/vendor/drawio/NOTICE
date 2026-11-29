@@ -1,0 +1,8 @@
+draw.io v32.7.7 — https://github.com/jgraph/drawio/tree/v32.7.7
+Copyright (c) JGraph Ltd and draw.io AG.
+Distributed under the Apache License 2.0 (see LICENSE).
+
+viewer-static.min.js includes mxGraph, DOMPurify, pako and the draw.io JavaScript
+shapes. Upstream license notices are retained in the bundled file.
+stencils.min.js is the upstream offline stencil bundle.
+Refresh both files together using scripts/fetch_vendor.sh.

@@ -321,6 +321,9 @@ public final class ContentRenderer: NSObject, WKScriptMessageHandler, WKNavigati
         htmlWebView?.isHidden = !showingHTML
         lastPayload = payload
         if case .html(let path, let text, let directory) = payload.content {
+            pendingPayload = nil
+            // HTML 预览不经过 shell 的 render；仍要销毁刚离开的图形并取消异步加载结果。
+            if isReady { webView.evaluateJavaScript("if (window.Drawio) window.Drawio.clear()") }
             guard let documentURL = HTMLPreviewDocument.resourceURL(for: URL(fileURLWithPath: path), within: directory) else {
                 render(.message("HTML 预览失败", "文件不在当前项目目录内。请切换到源码查看。"))
                 return
@@ -722,6 +725,7 @@ public final class ContentRenderer: NSObject, WKScriptMessageHandler, WKNavigati
             onShellReloaded()
             return
         }
+        guard !showingHTML else { pendingPayload = nil; return }
         guard let payload = pendingPayload ?? (isFirstSignal ? lastPayload : nil) else { return }
         pendingPayload = nil
         send(payload)

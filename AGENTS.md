@@ -130,6 +130,10 @@ Git 元数据事件必须经过 `Core/GitMetadataEventFilter`：初始化时对�
 
 1.3.0 补充：HTML 文件仍按 `.code` 文档管理，`EditorTab.htmlView` 决定预览 / 源码；预览由 `ContentRenderer` 按需创建不带 message handler 的独立 WebView，通过 `HTMLPreviewHandler` 的独立资源协议加载正文与资源，`Core/HTMLPreviewDocument` 解析原文件相对路径并校验真实路径在项目目录内（拒绝 `..` 与符号链接越界），不给脚本全盘 file:// 权限；资源后台读盘，取消后不能再回调 WKURLSchemeTask。切视图仍先收取编辑状态。⌘F / Ctrl+F 是文件内查找，文件名搜索改为 ⇧⌘F；CodeMirror 全文查找在 render.js，其它正文走 WebKit find。**按用户最新约定，回滚只放在右键菜单，直接执行、不弹确认（覆盖上文的回滚确认约定），支持多选，保留工作区回滚的撤销。** diff 正文菜单由 `CursorRestoringWebView.willOpenMenu` 补入，`ContentRenderer.contextActions` 提供动作；**正文右键菜单先按白名单删减**（`DesignSystem/ContextMenuPruning`）：WebKit 给可编辑文字的拼写和语法、替换（智能引号会改坏代码）、转换、字体、语音、段落 / 选择方向、自动填充、查询、共享、「用 xx 搜索」一律不要（用户定的），只留剪切 / 拷贝 / 粘贴 / 全选、翻译和我们自己的项（复制路径和行号、回滚）。按 identifier / action / tag 认、不按标题；剪切没有 WK identifier，认 WebCore 的 tag 13 + `forwardContextMenuAction:`（实测值写在源码注释里，每个进程第一次右键会把原样菜单记进日志，系统改了 identifier 时从日志里查）。正文与标签共用 `rollbackMenuAction`。成功回滚先用 `onRolledBack` 丢弃旧编辑标签，再刷新，避免自动保存覆盖 restore 的结果。`refreshGit` 也核对开着的文件，手动 `refreshAll` 强制重读；Git 元数据目录按 git-dir / common-dir 独立监听，兼容 worktree 与只打开仓库子目录。
 
+draw.io 预览（1.8.7）：`.drawio` 保持 `.code(language: .drawio)` 文档，`EditorTab.drawioView` 决定只读预览 / 源码，`DraftStore.isEditable` 拒绝编辑（包括工作区 diff）。预览 payload 是 `.drawio(path:text:)`，由 `web/drawio.js` 首次使用时加载官方 static viewer 与离线 stencil（固定版本见 `fetch_vendor.sh`），不放宽 CSP、不启用 eval 或远程 lightbox。切内容必须 `Drawio.clear()` 销毁 graph、resize observer 并取消旧的异步渲染，避免慢加载覆盖新标签。行跳转先切源码；XML 源码沿用只读代码视图。
+
+draw.io 画布固定白底，viewer 的 `dark-mode` 固定为 `light`，保留图形原色方便截图；工具栏跟随应用主题。文件图标通过 `FileIcon.byLanguage["draw.io"]` 统一使用橙色 `flowchart.fill`。
+
 HTML 预览补充（1.8.0）：
 `HTMLPreviewDocument.resourceURL(for:within:)` 将项目目录映射成站点 `/`，预览地址不含磁盘绝对路径；`fileURL(for:within:)` 负责逆向映射、目录的 `index.html` 和符号链接越界校验，本地链接回调必须先经它换回磁盘路径。资源响应带 CORS 头供 ES 模块与 fetch 使用。工具栏「刷新预览」复用 ⌘R 的 `refreshAll`，存在草稿时也要重画 HTML 以更新资源，不能从磁盘覆盖草稿。预览导航回调按 `WKNavigation` 身份核对，取消和旧导航的失败不覆盖当前标签。**切离 HTML 时必须加载空文档并清空资源入口的正文与目录**：`stopLoading` 只停加载，不会销毁已运行的游戏脚本、计时器和 WebGL 资源；隐藏状态只允许 `about:blank` 的卸载导航，返回预览再重新加载（`leavingHTMLPreviewUnloadsScriptsAndResources` 守着）。
 

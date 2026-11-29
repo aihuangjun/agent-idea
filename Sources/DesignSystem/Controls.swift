@@ -194,6 +194,7 @@ public enum FileIcon {
     }
 
     private static let byLanguage: [String: Descriptor] = [
+        "draw.io": Descriptor(systemName: "flowchart.fill", color: Theme.iconOrange),
         "Swift": Descriptor(systemName: "swift", color: Theme.iconOrange),
         "JSON": Descriptor(systemName: "curlybraces", color: Theme.iconAmber),
         "YAML": Descriptor(systemName: "list.bullet.indent", color: Theme.iconPurple),

@@ -54,6 +54,61 @@ private func renderAndInspect(_ payload: RenderPayload, size: CGSize = CGSize(wi
     return result
 }
 
+@Test @MainActor func drawioRendersOfflineShapesCompressedPagesAndZoomsReadOnly() async throws {
+    let xml = """
+    <mxfile><diagram id="first" name="流程图"><mxGraphModel><root>
+    <mxCell id="0"/><mxCell id="1" parent="0"/>
+    <mxCell id="2" value="开始" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="20" y="20" width="160" height="60" as="geometry"/></mxCell>
+    <mxCell id="3" value="数据库" style="shape=mxgraph.flowchart.database;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="260" y="20" width="120" height="80" as="geometry"/></mxCell>
+    <mxCell id="4" edge="1" source="2" target="3" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+    </root></mxGraphModel></diagram><diagram id="second" name="压缩页">jVG7joMwEPya6cG+6KAE4kuVKl9gHSuMZGLkOAH+PgZvLqKIdIWl3RnP7AuyGeaT16M5u5YspIJsvHMhRcPckLUQWd9CHiFEFh/Ezwc239hs1J6u4T8CkQQPbe+UEKgDCoWihvpG3aAqoUpUOerDGpRHVCy6hcWyyLv7taXVM4esJ9MHuoz6d2WnOFvETBgs01ySfKD5Y9sbxD2fyA0U/BK/sOArTZUt+3Tq22BYXzBmqO8Mm74wfUt592f8XlEMeEuv9H2Njdsd6wk=</diagram></mxfile>
+    """
+    let result = try await renderAndInspect(RenderPayload(.drawio(path: "/x/test.drawio", text: xml)), snapshotName: "drawio-white",
+        waitFor: "document.querySelector('.drawio-host[data-ready]') || document.querySelector('.drawio-error')",
+        inspect: """
+        (() => {
+          const host = document.querySelector('.drawio-host');
+          if (host.querySelector('.drawio-error')) return host.textContent;
+          const canvas = host.querySelector('.drawio-canvas');
+          const first = canvas.textContent.includes('开始') && canvas.textContent.includes('数据库');
+          const shapes = canvas.querySelectorAll('svg path, svg rect').length > 2;
+          const stencil = !!mxStencilRegistry.getStencil('mxgraph.flowchart.database');
+          const select = host.querySelector('select');
+          const pages = select.options.length;
+          host.querySelectorAll('button')[1].click();
+          host.querySelectorAll('button')[2].click();
+          select.value = '1'; select.dispatchEvent(new Event('change'));
+          const second = canvas.textContent.includes('压缩页面');
+          return [first, shapes, stencil, pages, second, document.querySelectorAll('.CodeMirror').length,
+            window.ide.getState().text === null, mxStencilRegistry.allowEval === false,
+            getComputedStyle(canvas).backgroundColor === 'rgb(255, 255, 255)',
+            !document.documentElement.classList.contains('light')].join('|');
+        })()
+        """)
+    #expect(result as? String == "true|true|true|2|true|0|true|true|true|true", "\(String(describing: result))")
+}
+
+@Test @MainActor func drawioHandlesBareModelsEmptyAndInvalidFilesAndThemeSwitching() async throws {
+    let xml = "<mxGraphModel><root><mxCell id=\"0\"/><mxCell id=\"1\" parent=\"0\"/><mxCell id=\"2\" value=\"独立图形\" vertex=\"1\" parent=\"1\"><mxGeometry x=\"10\" y=\"10\" width=\"120\" height=\"60\" as=\"geometry\"/></mxCell></root></mxGraphModel>"
+    let result = try await renderAndInspect(RenderPayload(.drawio(path: "/bare.drawio", text: xml)), snapshotName: "drawio-light",
+        prepare: "window.ide.setTheme('light')", waitFor: "document.querySelector('.drawio-host[data-ready]') || document.querySelector('.drawio-error')",
+        inspect: "document.querySelector('.drawio-canvas')?.textContent.includes('独立图形') && document.documentElement.classList.contains('light') && !document.querySelector('.drawio-error')")
+    #expect(result as? Bool == true)
+    for text in ["", "<mxfile>", "<html/>", "<mxfile/>", "<mxfile><diagram>invalid compressed data</diagram></mxfile>", "<mxGraphModel/>"] {
+        let result = try await renderAndInspect(RenderPayload(.drawio(path: "/bad.drawio", text: text)),
+            waitFor: "document.querySelector('.drawio-error')", inspect: "document.querySelector('.drawio-error')?.textContent")
+        #expect((result as? String)?.contains("源码") == true)
+    }
+}
+
+@Test @MainActor func drawioLoadingCannotReplaceANewerTab() async throws {
+    let result = try await renderAndInspect(RenderPayload(.drawio(path: "/old.drawio", text: "<mxGraphModel><root/></mxGraphModel>")),
+        prepare: "window.ide.render({kind:'code',path:'/new.txt',text:'新的标签',language:null,editable:false})",
+        waitFor: "typeof GraphViewer !== 'undefined' && typeof mxStencilRegistry.loadStencil === 'function'",
+        inspect: "document.getElementById('root').textContent.includes('新的标签') && !document.querySelector('.drawio-host')")
+    #expect(result as? Bool == true)
+}
+
 @Test @MainActor func diffContextExpansionPreservesWholeDocumentsAndSearchesHiddenLines() async throws {
     let old = (0..<150).map { "original line \($0)" }.joined(separator: "\n") + "\n"
     let new = old.replacingOccurrences(of: "original line 60\n", with: "changed line 60\n")

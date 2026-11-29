@@ -104,6 +104,10 @@ extension TabContent {
         case .loading:
             return .message(title: "", detail: "")
         case .code(let text, let language, _, _, _):
+            if language == .drawio {
+                if tab.drawioView == .preview { return .drawio(path: path, text: text) }
+                return .code(path: path, text: text, language: language.highlightID, editable: false)
+            }
             if let url = tab.fileURL, FileCategory.isHTML(named: url.lastPathComponent), tab.htmlView == .preview {
                 return .html(path: path, text: draft ?? text, documentDirectory: url.deletingLastPathComponent())
             }

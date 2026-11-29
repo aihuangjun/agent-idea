@@ -18,6 +18,10 @@ import TestSupport
 }
 
 @Test func fileCategories() {
+    #expect(Language.forFile(named: "architecture.DRAWIO") == .drawio)
+    #expect(FileCategory.forFile(named: "architecture.drawio") == .code(.drawio))
+    #expect(FileCategory.isDrawio(named: "architecture.DRAWIO"))
+    #expect(!FileCategory.isDrawio(named: "architecture.drawio.xml"))
     #expect(FileCategory.forFile(named: "a.PNG") == .image)
     #expect(FileCategory.forFile(named: "doc.pdf") == .pdf)
     #expect(FileCategory.forFile(named: "notes.md") == .markdown)

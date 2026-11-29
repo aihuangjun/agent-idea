@@ -619,6 +619,7 @@ final class ProjectSession: ObservableObject, Identifiable {
             replaced.foldState = tab.foldState
             replaced.markdownView = tab.markdownView
             replaced.htmlView = tab.htmlView
+            replaced.drawioView = tab.drawioView
             tabs[index] = replaced
             renamedTabIDs[tab.id] = replaced.id
             contents[tab.id] = nil
@@ -1076,6 +1077,16 @@ final class ProjectSession: ObservableObject, Identifiable {
         }
     }
 
+    func setDrawioView(_ view: DrawioView) {
+        guard let id = activeTabID, let url = activeTab?.fileURL, FileCategory.isDrawio(named: url.lastPathComponent) else { return }
+        rememberScroll(of: id) { [weak self] _ in
+            guard let self, let index = self.tabs.firstIndex(where: { $0.id == id }) else { return }
+            self.tabs[index].drawioView = view
+            self.tabs[index].scrollTop = 0
+            self.renderActiveTab()
+        }
+    }
+
     func showFind() {
         guard activeTab != nil else { return }
         fileReplace = nil
@@ -1196,6 +1207,7 @@ final class ProjectSession: ObservableObject, Identifiable {
 
     /// Markdown / HTML 的预览没有行：跳到行要先切到能看见行的视图。
     private func needsSourceView(_ tab: EditorTab, _ content: TabContent) -> Bool {
+        if let url = tab.fileURL, FileCategory.isDrawio(named: url.lastPathComponent) { return tab.drawioView == .preview }
         if case .markdown = content { return tab.markdownView == .preview }
         if let url = tab.fileURL, FileCategory.isHTML(named: url.lastPathComponent) { return tab.htmlView == .preview }
         return false
@@ -1567,7 +1579,9 @@ final class ProjectSession: ObservableObject, Identifiable {
         let revealLength = lineReveal == nil ? 0 : pendingLineReveal?.length ?? 0
         if lineReveal != nil, needsSourceView(tab, content), let index = tabs.firstIndex(where: { $0.id == tab.id }) {
             // 预览里没有行：Markdown 切到分栏（左边源码、右边照样预览；只读的大文件没有分栏，切源码），HTML 切到源码
-            if case .markdown = content { tabs[index].markdownView = isEditable(tab) ? .split : .source } else { tabs[index].htmlView = .source }
+            if case .markdown = content { tabs[index].markdownView = isEditable(tab) ? .split : .source }
+            else if let url = tab.fileURL, FileCategory.isDrawio(named: url.lastPathComponent) { tabs[index].drawioView = .source }
+            else { tabs[index].htmlView = .source }
             tabs[index].scrollTop = 0
             tab = tabs[index]
         }

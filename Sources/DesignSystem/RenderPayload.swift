@@ -42,6 +42,12 @@ public enum HTMLView: String, CaseIterable, Sendable {
     public var label: String { self == .preview ? "预览" : "源码" }
 }
 
+public enum DrawioView: String, CaseIterable, Sendable {
+    case preview, source
+
+    public var label: String { self == .preview ? "预览" : "源码" }
+}
+
 /// 编辑器里的光标位置（CodeMirror 的 {line, ch}，都从 0 数）。切标签时记下，切回来恢复。
 public struct EditorCursor: Equatable, Sendable, Codable {
     public var line: Int
@@ -100,6 +106,8 @@ public struct RenderPayload: Equatable, Sendable {
         case code(path: String, text: String, language: String?, editable: Bool = false, cursor: EditorCursor? = nil, base: String? = nil, history: String? = nil)
         case markdown(path: String, markdown: String, documentDirectory: URL, view: MarkdownView, editable: Bool = false, cursor: EditorCursor? = nil, base: String? = nil, history: String? = nil)
         case image(path: String, url: URL, sizeText: String)
+        /// draw.io 原始 XML（含压缩页面），只读图形预览。
+        case drawio(path: String, text: String)
         /// 独立 WebView 中的 HTML 预览，与持有编辑桥的 shell 隔离；documentDirectory 是站点根目录（通常是项目目录），
         /// 相对资源按原文件位置解析，/ 开头的资源相对站点根目录，读取范围也限定在该目录内。
         case html(path: String, text: String, documentDirectory: URL)
@@ -157,6 +165,7 @@ public extension RenderPayload.Content {
         case .code: return "code"
         case .markdown: return "markdown"
         case .image: return "image"
+        case .drawio: return "drawio"
         case .html: return "html"
         case .diff: return "diff"
         case .message: return "message"
@@ -224,6 +233,10 @@ extension RenderPayload: Encodable {
             try container.encodeIfPresent(base, forKey: .base)
             try container.encodeIfPresent(history, forKey: .history)
             try container.encodeIfPresent(foldState, forKey: .foldState)
+        case .drawio(let path, let text):
+            try container.encode("drawio", forKey: .kind)
+            try container.encode(path, forKey: .path)
+            try container.encode(text, forKey: .text)
         case .image(let path, let url, let sizeText):
             try container.encode("image", forKey: .kind)
             try container.encode(path, forKey: .path)

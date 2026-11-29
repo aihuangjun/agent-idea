@@ -9,6 +9,7 @@
  *              foldState?: 折叠现场的 JSON（折起的区间 + 全文哈希，页面自己产生、自己校验，宿主原样存取） }
  *   markdown { path, markdown, docDir, view: "preview" | "source" | "split", editable, cursor?, base?, history?, foldState? }
  *   image    { path, url, sizeText }
+ *   drawio   { path, text }（原始 XML，含压缩页；只读图形预览，离线加载 viewer）
  *   html     { path, text, docDir }（宿主用独立 WebView 预览，docDir 是站点根目录与读取范围，HTML 脚本没有编辑桥）
  *   diff     { path, language, mode: "side" | "unified", rows, binary, empty, added, removed, emptyReason }
  *            或全文的 { path, language, mode, edit: { oldText, newText, baseIdentity, filePath, displayPath?, cursor?, history?, readOnly },
@@ -1690,6 +1691,7 @@
     render(payload) {
       const started = performance.now();
       flushEditor();
+      if (window.Drawio) window.Drawio.clear();
       findState = null;
       current = payload;
       root.classList.toggle("editable-diff", payload.kind === "diff" && !!payload.edit);
@@ -1699,6 +1701,10 @@
           case "code": renderCode(payload); break;
           case "markdown": renderMarkdown(payload); break;
           case "image": renderImage(payload); break;
+          case "drawio":
+            root.innerHTML = '<div class="drawio-host"></div>';
+            window.Drawio.render(root.firstChild, payload.text);
+            break;
           case "diff": renderDiff(payload); break;
           default: renderMessage(payload);
         }

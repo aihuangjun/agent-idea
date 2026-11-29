@@ -307,6 +307,13 @@ private struct EditorHeader: View {
             .pickerStyle(.segmented)
             .controlSize(.small)
             .frame(width: 160)
+        } else if let url = tab.fileURL, FileCategory.isDrawio(named: url.lastPathComponent) {
+            Text("只读").font(Theme.smallFont).foregroundStyle(Theme.mutedText)
+            if tab.drawioView == .source { wordWrapControl }
+            Picker("draw.io 显示方式", selection: Binding(get: { tab.drawioView }, set: { session.setDrawioView($0) })) {
+                ForEach(DrawioView.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .labelsHidden().pickerStyle(.segmented).controlSize(.small).frame(width: 110)
         } else if let url = tab.fileURL, FileCategory.isHTML(named: url.lastPathComponent) {
             if tab.htmlView == .preview {
                 IconButton(ToolWindowIcon.refresh, help: "刷新预览（⌘R）：重新加载页面与本地资源", size: 22) { session.refreshAll() }

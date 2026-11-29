@@ -18,6 +18,13 @@ fetch "https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js" 
 fetch "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/highlight.min.js" "highlight.min.js"
 fetch "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js" "mermaid.min.js"
 
+# draw.io 只读预览：static viewer 包含所有 JS shape；stencils 包含离线 XML 图形库。
+DRAWIO="https://cdn.jsdelivr.net/gh/jgraph/drawio@v32.7.7"
+mkdir -p "$VENDOR/drawio"
+fetch "$DRAWIO/src/main/webapp/js/viewer-static.min.js" "drawio/viewer-static.min.js"
+fetch "$DRAWIO/src/main/webapp/js/stencils.min.js" "drawio/stencils.min.js"
+fetch "$DRAWIO/LICENSE" "drawio/LICENSE"
+
 # 编辑器：CodeMirror 5（单文件、不用打包）。mode 列表与 index.html 里的 <script> 一一对应。
 CM="https://cdn.jsdelivr.net/npm/codemirror@5.65.18"
 mkdir -p "$VENDOR/codemirror/addon" "$VENDOR/codemirror/mode"

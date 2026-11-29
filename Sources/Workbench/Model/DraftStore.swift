@@ -17,6 +17,7 @@ struct DraftStore: Equatable {
 
     /// 这份内容能不能编辑：是文本、不太大。
     static func isEditable(_ content: TabContent?) -> Bool {
+        if case .code(_, .drawio, _, _, _) = content { return false }
         guard let text = content?.text else { return false }
         return text.utf8.count <= editableLimit
     }

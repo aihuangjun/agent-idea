@@ -7,6 +7,7 @@ import Testing
     let shell = try #require(WebResources.shellURL)
     let web = shell.deletingLastPathComponent()
     for name in ["render.js", "style.css", "hljs-idea.css", "vendor/markdown-it.min.js", "vendor/highlight.min.js", "vendor/mermaid.min.js",
+                 "drawio.js", "vendor/drawio/viewer-static.min.js", "vendor/drawio/stencils.min.js", "vendor/drawio/LICENSE",
                  "syntax.js", "syntax-idea.css", "vendor/tree-sitter/web-tree-sitter.js", "vendor/tree-sitter/web-tree-sitter.wasm",
                  "vendor/tree-sitter/tree-sitter-java.wasm", "vendor/tree-sitter/queries/java/highlights.scm", "syntax/java.scm", "syntax/java-locals.scm"] {
         #expect(FileManager.default.fileExists(atPath: web.appendingPathComponent(name).path), "缺 \(name)")

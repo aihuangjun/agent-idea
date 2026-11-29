@@ -16,6 +16,7 @@ public struct Language: Equatable, Hashable, Sendable {
     public static let plainText = Language(name: "Text", highlightID: nil)
     public static let markdown = Language(name: "Markdown", highlightID: "markdown")
     public static let json = Language(name: "JSON", highlightID: "json")
+    public static let drawio = Language(name: "draw.io", highlightID: "xml")
 
     // MARK: - 识别
 
@@ -60,6 +61,7 @@ public struct Language: Equatable, Hashable, Sendable {
             for ext in exts { map[ext] = Language(name: name, highlightID: id) }
         }
         add(["md", "markdown", "mdx"], "Markdown", "markdown")
+        map["drawio"] = .drawio
         add(["json", "jsonc", "json5", "webmanifest", "ipynb"], "JSON", "json")
         add(["xml", "plist", "xib", "storyboard", "xsd", "xsl", "svg", "entitlements", "pom", "xcscheme", "xcworkspacedata", "pbxproj"], "XML", "xml")
         add(["html", "htm", "xhtml", "vue", "svelte", "jsp", "ejs"], "HTML", "xml")
@@ -125,6 +127,10 @@ public enum FileCategory: Equatable, Sendable {
 
     public static func isHTML(named name: String) -> Bool {
         ["html", "htm"].contains((name.lowercased() as NSString).pathExtension)
+    }
+
+    public static func isDrawio(named name: String) -> Bool {
+        (name.lowercased() as NSString).pathExtension == "drawio"
     }
 
     public static func forFile(named fileName: String) -> FileCategory {

@@ -81,6 +81,26 @@ private func waitForHTML(_ webView: WKWebView, _ expression: String) async -> Bo
     }
 }
 
+@Test @MainActor func switchingFromDrawioToHTMLCancelsPendingAndMountedDiagrams() async throws {
+    let renderer = ContentRenderer()
+    renderer.setTheme(light: true)
+    renderer.webView.frame = CGRect(x: 0, y: 0, width: 900, height: 600)
+    let window = NSWindow(contentRect: renderer.webView.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.contentView = renderer.webView
+    let diagram = RenderPayload(.drawio(path: "/project/a.drawio", text: "<mxGraphModel><root><mxCell id=\"0\"/><mxCell id=\"1\" parent=\"0\"/></root></mxGraphModel>"))
+    let html = RenderPayload(.html(path: "/project/page.html", text: "<h1>HTML</h1>", documentDirectory: URL(fileURLWithPath: "/project")))
+    renderer.render(diagram)
+    renderer.render(html)
+    #expect(await waitForHTML(renderer.webView, "!!window.ide && document.documentElement.classList.contains('light')"))
+    #expect(try await renderer.webView.evaluateJavaScript("!document.querySelector('.drawio-host')") as? Bool == true)
+    renderer.render(diagram)
+    #expect(await waitForHTML(renderer.webView, "!!document.querySelector('.drawio-host[data-ready] svg')"))
+    renderer.render(html)
+    #expect(await waitForHTML(renderer.webView, "!document.querySelector('.drawio-canvas svg')"))
+    renderer.render(RenderPayload(.code(path: "/project/a.txt", text: "source", language: nil)))
+    #expect(await waitForHTML(renderer.webView, "document.body.textContent.includes('source') && !document.querySelector('.drawio-host')"))
+}
+
 @Test @MainActor func leavingHTMLPreviewUnloadsScriptsAndResources() async throws {
     let renderer = ContentRenderer()
     let root = URL(fileURLWithPath: "/project", isDirectory: true)

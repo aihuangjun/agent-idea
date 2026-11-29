@@ -55,6 +55,7 @@ struct EditorTab: Identifiable, Equatable {
     /// Markdown 标签：看渲染结果、看源码，还是分栏。
     var markdownView: MarkdownView = .preview
     var htmlView: HTMLView = .preview
+    var drawioView: DrawioView = .preview
 
     init(kind: Kind, isPreview: Bool) {
         self.kind = kind

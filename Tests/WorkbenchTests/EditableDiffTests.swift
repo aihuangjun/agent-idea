@@ -107,6 +107,54 @@ private func makeSession(in directory: URL, active: Bool = true, renderer: Conte
     }
 }
 
+@Test @MainActor func drawioFileDefaultsToPreviewAndKeepsSourceReadOnly() async throws {
+    try await withTemporaryDirectory { directory in
+        let file = directory.appendingPathComponent("diagram.DRAWIO")
+        let xml = "<mxfile><diagram><mxGraphModel><root/></mxGraphModel></diagram></mxfile>"
+        try xml.write(to: file, atomically: true, encoding: .utf8)
+        let (session, _) = makeSession(in: directory, active: false)
+        defer { session.tearDown() }
+        session.openFile(file, pinned: true)
+        let tab = try #require(session.activeTab)
+        let content = try #require(session.activeContent)
+        #expect(tab.drawioView == .preview)
+        #expect(content.renderContent(for: tab, diffMode: .sideBySide) == .drawio(path: file.path, text: xml))
+        #expect(!session.isEditable(tab))
+        session.setDrawioView(.source)
+        await waitUntil { session.activeTab?.drawioView == .source }
+        let source = try #require(session.activeTab)
+        #expect(content.renderContent(for: source, diffMode: .sideBySide, editable: true)
+                == .code(path: file.path, text: xml, language: "xml", editable: false))
+        session.applyEdit(path: file.path, text: "changed")
+        session.saveAll()
+        #expect(session.drafts.isEmpty)
+        #expect(try String(contentsOf: file, encoding: .utf8) == xml)
+        session.setDrawioView(.preview)
+        await waitUntil { session.activeTab?.drawioView == .preview }
+        #expect(session.activeTab?.drawioView == .preview)
+        session.setActive(true)
+        let updated = xml.replacingOccurrences(of: "<root/>", with: "<root><mxCell id=\"0\"/></root>")
+        try updated.write(to: file, atomically: true, encoding: .utf8)
+        session.refreshAll()
+        await waitUntil { session.activeContent?.text == updated }
+        #expect(session.activeContent?.text == updated)
+    }
+}
+
+@Test @MainActor func drawioLineNavigationOpensReadOnlySource() async throws {
+    try await withTemporaryDirectory { directory in
+        let file = directory.appendingPathComponent("diagram.drawio")
+        try "<mxGraphModel>\n<root/>\n</mxGraphModel>".write(to: file, atomically: true, encoding: .utf8)
+        let renderer = ContentRenderer()
+        let (session, _) = makeSession(in: directory, renderer: renderer)
+        defer { session.tearDown() }
+        session.openFile(file, pinned: true, at: SourceLocation(line: 2, column: 1))
+        #expect(session.activeTab?.drawioView == .source)
+        #expect(renderer.lastPayload?.kindName == "code")
+        #expect(!session.isEditable(try #require(session.activeTab)))
+    }
+}
+
 @Test @MainActor func htmlFileSwitchesBetweenPreviewAndEditableSource() async throws {
     try await withTemporaryDirectory { directory in
         let file = directory.appendingPathComponent("page.HTML")
