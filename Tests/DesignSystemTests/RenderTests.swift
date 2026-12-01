@@ -468,6 +468,72 @@ private func renderAndInspect(_ payload: RenderPayload, size: CGSize = CGSize(wi
     #expect(result as? String == "true|true|true|true", "\(String(describing: result))")
 }
 
+@Test(arguments: [false, true], [false, true]) @MainActor
+func leadingDiffInsertionsAndDeletionsKeepLayoutAndScrollStable(inserting: Bool, readOnly: Bool) async throws {
+    let common = (0..<60).map { "line \($0) — unchanged context\n" }.joined()
+    let prefix = "---\nid: H04\naccess_layer: aserver-heyi\nstatus: prior\nbusiness_line: 节目互动、社区与直播\n---\n"
+    let extended = prefix + common.replacingOccurrences(of: "line 45", with: "CHANGED 45")
+    let payload = RenderPayload(.diff(path: "H04.md", language: "markdown",
+        diff: FileDiff(oldPath: nil, newPath: nil, isBinary: false, hunks: []), mode: .sideBySide, emptyReason: nil,
+        edit: DiffEdit(oldText: inserting ? common : extended, newText: inserting ? extended : common,
+                       filePath: "/x/H04.md", readOnly: readOnly)),
+        wrap: true, revealChange: .first, diffReading: .init(collapseUnchanged: true))
+    let result = try await renderAndInspect(payload, size: CGSize(width: 720, height: 450),
+        prepare: """
+        (async () => {
+          const left = document.querySelector('.CodeMirror-merge-left .CodeMirror').CodeMirror;
+          const right = document.querySelector('.CodeMirror-merge-editor .CodeMirror').CodeMirror;
+          const panes = [left, right];
+          const snapshot = () => panes.flatMap(cm => [cm.getScrollInfo().height, cm.getScrollInfo().top]);
+          left.refresh(); right.refresh();
+          await new Promise(resolve => setTimeout(resolve, 0));
+          const before = snapshot();
+          let stable = true;
+          for (let i = 0; i < 12; i++) {
+            left.refresh(); right.refresh();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            stable = stable && snapshot().every((value, index) => Math.abs(value - before[index]) < 1);
+          }
+          const addedPane = \(inserting ? "right" : "left");
+          const aligned = Math.abs(left.heightAtLine(\(inserting ? 0 : 6), 'local') - right.heightAtLine(\(inserting ? 6 : 0), 'local')) < 1;
+          window.__leadingDiffResult = [stable, aligned, addedPane.getScrollInfo().top < 1,
+            addedPane.charCoords({line:0,ch:0}, 'local').top < 1].join('|');
+        })();
+        """, waitFor: "window.__leadingDiffResult != null", inspect: "window.__leadingDiffResult")
+    #expect(result as? String == "true|true|true|true", "inserting=\(inserting), readOnly=\(readOnly): \(String(describing: result))")
+}
+
+@Test(arguments: DiffViewMode.allCases, [false, true]) @MainActor
+func diffScrollEndsAtContentWithoutAnExtraBlankViewport(mode: DiffViewMode, readOnly: Bool) async throws {
+    for count in [3, 80] {
+        let old = (0..<count).map { "original line \($0)\n" }.joined()
+        let new = old.replacingOccurrences(of: "original line 1\n", with: "changed line 1\n")
+        let result = try await renderAndInspect(
+            RenderPayload(.diff(path: "end.txt", language: nil,
+                diff: FileDiff(oldPath: nil, newPath: nil, isBinary: false, hunks: []), mode: mode, emptyReason: nil,
+                edit: DiffEdit(oldText: old, newText: new, filePath: "/x/end.txt", readOnly: readOnly)),
+                wrap: true, diffReading: .init(collapseUnchanged: true)),
+            size: CGSize(width: 900, height: 600), prepare: "window.ide.setZoom(1.5)",
+            resizeTo: CGSize(width: 540, height: 280),
+            waitFor: "innerWidth === 540 && innerHeight === 280 && [...document.querySelectorAll('.CodeMirror')].every(node => parseFloat(getComputedStyle(node).fontSize) > 18)",
+            inspect: """
+            (() => {
+              const panes = [...document.querySelectorAll('.CodeMirror')].map(node => node.CodeMirror);
+              const checks = panes.map(cm => {
+                cm.scrollTo(null, 1e8);
+                cm.getWrapperElement().dispatchEvent(new Event('scroll'));
+                const info = cm.getScrollInfo(), end = cm.heightAtLine(cm.lineCount(), 'local');
+                const fits = end <= info.clientHeight;
+                return info.height - Math.max(end, info.clientHeight) < cm.defaultTextHeight() * 2
+                  && (fits ? info.top < 1 : end - info.top >= info.clientHeight - cm.defaultTextHeight() * 2);
+              });
+              return checks.every(Boolean);
+            })()
+            """)
+        #expect(result as? Bool == true, "mode=\(mode), readOnly=\(readOnly), lines=\(count): \(String(describing: result))")
+    }
+}
+
 @Test @MainActor func findSearchesTheWholeEditorAndWrapsLiterally() async throws {
     let result = try await renderAndInspect(
         RenderPayload(.code(path: "/x/a.txt", text: "First [x]\n" + String(repeating: "other\n", count: 300) + "last [X]\n", language: nil, editable: true)),

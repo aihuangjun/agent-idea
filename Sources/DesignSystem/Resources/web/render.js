@@ -1712,8 +1712,8 @@
         // 渲染出错宁可把错误摆出来，也不能留一页空白让人以为文件是空的
         renderMessage({ title: "渲染失败", detail: String(error && error.stack || error) });
       }
-      // 建立两栏后再量一次 gutter，初始定位必须使用两栏建立后的尺寸。
-      if (sideDiff) refreshEditorLayout();
+      // 建立两栏后再量 gutter 并完成对齐，初始定位必须使用补齐空白后的尺寸。
+      if (sideDiff) { refreshEditorLayout(); sideDiff.align(); }
       restoreDiffViewState(payload);
       // 渲染是同步的，但图片与 mermaid 会撑高页面；先按给的位置滚一次，图出来后位置大体也还对
       window.scrollTo(0, payload.scrollTop || 0);

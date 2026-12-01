@@ -298,7 +298,6 @@ table.diff td.src .marker { display: inline-block; width: 1.1em; color: var(--te
 .review-columns > .CodeMirror-merge-pane { position: relative; float: none; flex: 1 1 0; width: 0; min-width: 0; overflow: hidden; }
 .review-columns > .CodeMirror-merge-left { border-right: 1px solid var(--border); }
 .review-columns .CodeMirror { height: 100%; }
-.editable-diff .CodeMirror-lines { padding-bottom: var(--diff-tail-space, 0px); }
 .diff-context-fold { display: inline-block; max-width: 100%; box-sizing: border-box; background: var(--panel); color: var(--text-3); border: 1px solid var(--border); border-radius: 3px; font: 11px/18px -apple-system, sans-serif; white-space: normal; }
 .diff-context-fold button { display: block; width: 100%; border: 0; padding: 3px 8px; color: var(--link); background: none; font: inherit; text-align: left; white-space: normal; cursor: pointer; }
 .diff-context-fold button:hover { text-decoration: underline; }

@@ -51,7 +51,7 @@ echo "==> 版本 $VERSION"
 echo "$VERSION" > VERSION
 
 # 发布前必须全绿，且**核对用例总数**：test target 编译失败时 swift test 照样可能打印通过。
-echo "==> swift test"
+echo "==> swift test --build-system native --no-parallel"
 TEST_LOG="$(mktemp)"
 STAGE=""
 cleanup() {
@@ -60,7 +60,8 @@ cleanup() {
   return 0
 }
 trap cleanup EXIT
-swift test 2>&1 | tee "$TEST_LOG"
+# 与本机已验证的构建后端保持一致；串行运行，避免大量 WebView / 主线程用例同时等待超时。
+swift test --build-system native --no-parallel 2>&1 | tee "$TEST_LOG"
 
 DECLARED=$(grep -rhoE '^[[:space:]]*@Test' Tests | wc -l | tr -d ' ')
 # 6.4 起默认的 swiftbuild 后端按 test target 分开跑，每个 target 各打一行「Test run with N tests」，要加起来

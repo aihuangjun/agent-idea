@@ -26,7 +26,6 @@
         cm.on("scroll", scroll);
         this.listeners.push({cm, wrapper, use, scroll});
       }
-      this.updateTailSpace();
       this.didResize = () => {};
       this.resizeObserver = new ResizeObserver(() => this.preserve(() => {
         for (const cm of this.editors) { cm.setSize(null, null); cm.refresh(); }
@@ -41,22 +40,16 @@
     }
     restore(cm, state) {
       this.use(cm);
-      const top = cm.heightAtLine(Math.min(state.line, cm.lastLine()), "local") - state.offset;
+      const target = () => Math.max(0, cm.heightAtLine(Math.min(state.line, cm.lastLine()), "local") - state.offset);
       this.depth++;
-      try { for (const pane of this.editors) pane.scrollTo(state.left, Math.max(0, top)); }
-      finally { this.depth--; }
-    }
-    updateTailSpace() {
-      // A collapsed suffix can leave too little content below the anchor. Reserve one
-      // viewport at EOF so expansion can retain its position without scroll clamping.
-      for (const cm of this.editors) {
-        const wrapper = cm.getWrapperElement(), lines = wrapper.querySelector(".CodeMirror-lines");
-        const top = parseFloat(getComputedStyle(lines).paddingTop) || 0;
-        const padding = Math.max(0, Math.floor(cm.getScrollInfo().clientHeight - cm.defaultTextHeight() - top)) + "px";
-        if (wrapper.style.getPropertyValue("--diff-tail-space") === padding) continue;
-        wrapper.style.setProperty("--diff-tail-space", padding);
-        cm.refresh();
+      try {
+        // Enter the saved viewport before resolving the final offset: offscreen lines
+        // have estimated heights until CodeMirror lays them out.
+        cm.scrollTo(state.left, target());
+        const top = target();
+        for (const pane of this.editors) pane.scrollTo(state.left, top);
       }
+      finally { this.depth--; }
     }
     editingAnchor(cm) {
       const position = cm.getCursor(), info = cm.getScrollInfo();
@@ -75,7 +68,9 @@
       const horizontal = this.editors.map(editor => editor.getScrollInfo().left);
       this.primary = cm;
       this.depth++;
-      try { this.updateTailSpace(); return change(); }
+      // Keep the anchor within the natural document bounds. CodeMirror clamps at EOF;
+      // reserving a whole viewport below it would let users scroll past the last line.
+      try { return change(); }
       finally {
         try {
           const number = cm.getLineNumber(handle);
@@ -272,7 +267,10 @@
     alignPanes() {
       // Every common line is an anchor: ignored indentation and wrapping can give equal lines
       // different visual heights. Collapsed interiors have no independent visual anchor.
-      const anchors = [{oldStart: 0, newStart: 0}, {oldStart: this.left.lineCount(), newStart: this.right.lineCount()}];
+      // Line zero is not always a matching pair: a leading insertion/deletion aligns
+      // it with a later common line. Forcing (0, 0) as well makes every layout add
+      // padding to both panes forever. Common lines and replacements supply real starts.
+      const anchors = [{oldStart: this.left.lineCount(), newStart: this.right.lineCount()}];
       const hidden = (region, i) => this.folds.regions.some(fold => fold.count > 1 && region.oldStart + i > fold.oldStart && region.oldStart + i < fold.oldStart + fold.count);
       for (const region of this.analysis.unchanged) {
         for (let i = 0; i < region.count; i++) if (!hidden(region, i)) anchors.push({oldStart: region.oldStart + i, newStart: region.newStart + i});
